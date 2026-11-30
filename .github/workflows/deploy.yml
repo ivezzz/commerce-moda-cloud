@@ -1,0 +1,117 @@
+# .github/workflows/deploy.yml - CI/CD de Killa Moda
+# En cada push a "main": 1) prueba el código  2) construye las imágenes Docker
+# 3) las sube a Azure Container Registry  4) actualiza las apps en Azure Container Apps
+# Autenticación con OIDC (identidad federada): NO se guardan contraseñas en GitHub.
+
+name: CI/CD - Killa Moda
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch: # permite ejecutarlo a mano desde la pestaña Actions
+
+permissions:
+  id-token: write # necesario para OIDC con Azure
+  contents: read
+
+env:
+  ACR_NAME: acrkillamodamclea
+  RESOURCE_GROUP: rg-killa-moda-canadacentral
+  APP_BACKEND: ca-killa-moda-backend
+  APP_FRONTEND: ca-killa-moda-frontend
+
+jobs:
+  # ---------- 1) Integración continua: validar el código ----------
+  pruebas:
+    name: Pruebas del código
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm ci
+
+      - name: Revisar sintaxis de JavaScript
+        run: |
+          node --check backend/server.js
+          node --check backend/db.js
+          node --check frontend/public/app.js
+
+      - name: Probar que las imágenes Docker se construyen
+        run: |
+          docker build -t prueba-backend ./backend
+          docker build -t prueba-frontend ./frontend
+
+  # ---------- 2) Despliegue continuo: publicar en Azure ----------
+  desplegar:
+    name: Construir, subir y desplegar en Azure
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Iniciar sesión en Azure (OIDC, sin contraseñas)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Preparar Azure CLI
+        run: az config set extension.use_dynamic_install=yes_without_prompt
+
+      - name: Iniciar sesión en el registro de imágenes (ACR)
+        run: az acr login --name "$ACR_NAME"
+
+      - name: Construir y subir imágenes (etiqueta = commit)
+        run: |
+          REGISTRO="$ACR_NAME.azurecr.io"
+          for APP in backend frontend; do
+            docker build -t "$REGISTRO/$APP:${{ github.sha }}" -t "$REGISTRO/$APP:latest" "./$APP"
+            docker push "$REGISTRO/$APP:${{ github.sha }}"
+            docker push "$REGISTRO/$APP:latest"
+          done
+
+      - name: Desplegar backend
+        run: |
+          az containerapp update \
+            --name "$APP_BACKEND" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "$ACR_NAME.azurecr.io/backend:${{ github.sha }}"
+
+      - name: Desplegar frontend
+        run: |
+          az containerapp update \
+            --name "$APP_FRONTEND" \
+            --resource-group "$RESOURCE_GROUP" \
+            --image "$ACR_NAME.azurecr.io/frontend:${{ github.sha }}"
+
+      - name: Prueba de humo (health check en producción)
+        run: |
+          URL="https://$(az containerapp show -n "$APP_FRONTEND" -g "$RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
+          echo "Tienda: $URL"
+          for i in $(seq 1 20); do
+            if curl -fsS "$URL/api/health"; then
+              echo ""
+              echo "Despliegue verificado"
+              exit 0
+            fi
+            echo "Esperando a que la nueva versión responda ($i/20)..."
+            sleep 15
+          done
+          echo "La tienda no respondió a tiempo"
+          exit 1
