@@ -1,18 +1,17 @@
-// backend/db.js - Conexión a PostgreSQL (local con Docker o RDS en AWS)
+// backend/db.js - Conexión a PostgreSQL (local con Docker o Azure Database for PostgreSQL)
 const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
 
-// En AWS (RDS) la conexión va cifrada con TLS y se verifica el certificado de Amazon.
-// El certificado se descarga dentro de la imagen Docker (ver Dockerfile).
+// DB_SSL controla el cifrado (TLS) de la conexión a PostgreSQL:
+//   "false"     -> sin TLS (solo local con docker-compose)
+//   "true"      -> TLS verificando el certificado del servidor (Azure)
+//   "no-verify" -> TLS sin verificar el certificado (solo si "true" diera error)
 function configurarSSL() {
-  if (process.env.DB_SSL !== 'true') return false;
-  const caPath = path.join(__dirname, 'certs', 'rds-global-bundle.pem');
-  if (fs.existsSync(caPath)) {
-    return { ca: fs.readFileSync(caPath, 'utf8'), rejectUnauthorized: true };
-  }
-  console.warn('[db] No se encontró el certificado de RDS; se usa TLS sin verificar.');
-  return { rejectUnauthorized: false };
+  const modo = process.env.DB_SSL || 'false';
+  if (modo === 'true') return { rejectUnauthorized: true };
+  if (modo === 'no-verify') return { rejectUnauthorized: false };
+  return false;
 }
 
 const pool = new Pool({
@@ -20,7 +19,7 @@ const pool = new Pool({
   port: Number(process.env.DB_PORT || 5432),
   database: process.env.DB_NAME || 'tienda',
   user: process.env.DB_USER || 'tienda',
-  password: process.env.DB_PASSWORD, // viene de .env (local) o de Secrets Manager (AWS)
+  password: process.env.DB_PASSWORD, // viene de .env (local) o de Azure Key Vault (nube)
   ssl: configurarSSL(),
   max: 10,
   idleTimeoutMillis: 30000,

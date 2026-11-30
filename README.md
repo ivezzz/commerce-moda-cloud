@@ -1,18 +1,20 @@
-# Killa Moda – E-commerce de ropa en AWS
+# Killa Moda – E-commerce de ropa en Azure
 
 Proyecto Final del curso **Proyecto Servicios Cloud** (UTP).
-Tienda online de moda (catálogo con talla, color, precio y stock + pedidos) desplegada en AWS con IaC, contenedores, CI/CD, seguridad y alta disponibilidad.
+Tienda online de moda (catálogo con talla, color, precio y stock + carrito y pedidos) desplegada en **Microsoft Azure** con IaC, contenedores, CI/CD, seguridad y alta disponibilidad.
 
 ## Arquitectura
-Usuario → HTTPS → Application Load Balancer (2 zonas) → ECS Fargate (frontend Nginx + backend Node.js) → RDS PostgreSQL (subred privada).
-Servicios: VPC, ECR, Secrets Manager, CloudWatch, GitHub Actions, Terraform.
+Usuario → **HTTPS** → Azure Container Apps (entorno con zonas de disponibilidad)
+→ frontend Nginx (público) → backend Node.js (interno) → Azure Database for PostgreSQL (subred privada).
+
+Servicios: Virtual Network + NSG, Azure Container Registry, Key Vault, Managed Identities, Log Analytics, GitHub Actions (OIDC), Terraform.
 
 ## Estructura
 | Carpeta | Contenido |
 |---|---|
 | `frontend/` | Página web (HTML/CSS/JS) servida por Nginx |
 | `backend/` | API REST Node.js/Express + `sql/init.sql` |
-| `terraform/` | Infraestructura como código (AWS) |
+| `terraform/` | Infraestructura como código (Azure) |
 | `.github/workflows/` | Pipeline CI/CD |
 | `docs/` | Diagramas e informe |
 
@@ -24,15 +26,16 @@ Servicios: VPC, ECR, Secrets Manager, CloudWatch, GitHub Actions, Terraform.
 | POST | `/api/pedidos` | Crea un pedido y descuenta stock |
 | GET | `/api/pedidos` | Últimos 50 pedidos |
 
-Ejemplo de pedido:
-```json
-{ "cliente_nombre": "Ana Pérez", "cliente_email": "ana@correo.com",
-  "items": [ { "producto_id": 1, "cantidad": 2 } ] }
-```
-
 ## Ejecutar en local
 ```powershell
 Copy-Item .env.example .env   # y cambia la clave
 docker compose up --build
 # abrir http://localhost:8080
+```
+
+## Desplegar en Azure
+```powershell
+cd terraform
+terraform init
+terraform apply      # ver docs para el paso a paso
 ```

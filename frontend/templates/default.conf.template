@@ -1,4 +1,7 @@
-# frontend/nginx.conf - Servidor web del frontend (imagen nginx sin root, puerto 8080)
+# frontend/templates/default.conf.template - Configuración de Nginx (puerto 8080, sin root)
+# Al arrancar, Nginx reemplaza ${BACKEND_URL} y ${NGINX_LOCAL_RESOLVERS} con valores reales.
+#   - Local (docker-compose): BACKEND_URL = http://backend:3000
+#   - Azure Container Apps:   BACKEND_URL = http://ca-killa-moda-backend.internal....
 server {
     listen 8080;
     server_name _;
@@ -12,23 +15,23 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'" always;
 
-    # Health check para el Load Balancer
+    # Health check (lo usa Azure / el balanceador)
     location = /health {
         access_log off;
         default_type text/plain;
         return 200 "ok\n";
     }
 
-    # /api/* -> backend. SOLO se usa en local (docker-compose).
-    # En AWS el Load Balancer envía /api/* directo al servicio backend.
-    # Se usa una variable para que Nginx arranque aunque "backend" no exista (caso AWS).
+    # /api/* -> backend (Nginx actúa como proxy inverso)
     location /api/ {
-        resolver 127.0.0.11 valid=10s ipv6=off;   # DNS interno de Docker
-        set $backend_upstream http://backend:3000;
+        resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+        set $backend_upstream ${BACKEND_URL};
         proxy_pass $backend_upstream;
-        proxy_set_header Host $host;
+        proxy_set_header Host $proxy_host;   # Azure enruta por nombre del backend
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
     }
 
     location / {

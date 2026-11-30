@@ -9,10 +9,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# 2) Certificado oficial de Amazon RDS para conexiones TLS verificadas
-ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
-
-# 3) Código de la aplicación
+# 2) Código de la aplicación
 COPY --chown=node:node . .
 
 # Seguridad: no ejecutar como root

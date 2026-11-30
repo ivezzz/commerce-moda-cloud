@@ -1,0 +1,7 @@
+# Copia este archivo como terraform.tfvars (NO se sube a GitHub) y completa tus datos.
+subscription_id = "PEGA-AQUI-EL-ID-DE-TU-SUSCRIPCION"
+ubicacion       = "brazilsouth"
+github_repo     = "ivezzz/commerce-moda-cloud"
+
+# Día 3: false (solo infraestructura base). Día 4: true (apps con link público).
+desplegar_apps = false

@@ -1,6 +1,6 @@
 // backend/server.js - API REST de Killa Moda (Node.js + Express)
 // Endpoints: GET /health, GET /productos, POST /pedidos, GET /pedidos
-// Se publican en "/" y en "/api" (el ALB de AWS envía /api/* al backend).
+// Se publican en "/" y en "/api" (Nginx reenvía /api/* al backend).
 const os = require('os');
 const express = require('express');
 const { pool, initDb } = require('./db');
@@ -10,21 +10,12 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb' }));
 
-// ---------- Info de la instancia (para demostrar alta disponibilidad) ----------
-const instancia = { tarea: os.hostname(), zona: 'local' };
-async function cargarMetadataECS() {
-  // En ECS Fargate existe esta variable; devuelve la zona de disponibilidad de la tarea.
-  const uri = process.env.ECS_CONTAINER_METADATA_URI_V4;
-  if (!uri) return;
-  try {
-    const r = await fetch(`${uri}/task`);
-    const data = await r.json();
-    instancia.zona = data.AvailabilityZone || 'desconocida';
-    instancia.tarea = (data.TaskARN || '').split('/').pop().slice(0, 8) || instancia.tarea;
-  } catch (err) {
-    console.warn('[ecs] No se pudo leer la metadata:', err.message);
-  }
-}
+// ---------- Info de la réplica (para demostrar alta disponibilidad y balanceo) ----------
+// En Azure Container Apps cada réplica tiene un nombre distinto (CONTAINER_APP_REPLICA_NAME).
+const instancia = {
+  tarea: process.env.CONTAINER_APP_REPLICA_NAME || os.hostname(),
+  zona: process.env.ZONA || 'local',
+};
 
 // ---------- Log simple en JSON (CloudWatch lo recoge de la salida estándar) ----------
 app.use((req, res, next) => {
@@ -190,11 +181,10 @@ app.use((err, req, res, next) => {
 
 // ---------- Arranque y apagado ordenado ----------
 async function main() {
-  await cargarMetadataECS();
   await initDb();
   const server = app.listen(PORT, () => console.log(`[api] Escuchando en puerto ${PORT} (zona: ${instancia.zona})`));
 
-  // ECS envía SIGTERM antes de detener una tarea: terminamos lo pendiente y cerramos.
+  // Azure/Docker envían SIGTERM antes de detener una réplica: terminamos lo pendiente y cerramos.
   const apagar = (senal) => {
     console.log(`[api] ${senal} recibido, cerrando...`);
     server.close(() => pool.end().finally(() => process.exit(0)));

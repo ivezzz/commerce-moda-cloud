@@ -1,7 +1,7 @@
 // frontend/public/app.js - Lógica de la tienda Killa Moda (JavaScript puro, sin frameworks)
 'use strict';
 
-const API = '/api'; // mismo dominio: en local lo atiende Nginx; en AWS lo enruta el ALB
+const API = '/api'; // mismo dominio: Nginx reenvía /api/* al backend
 const estado = { grupos: [], porId: new Map(), categoria: 'Todas', carrito: [], repintar: [] };
 const $ = (selector) => document.querySelector(selector);
 const soles = (n) => `S/ ${Number(n).toFixed(2)}`;
@@ -282,7 +282,7 @@ async function cargarPedidos() {
 async function cargarServidor() {
   try {
     const h = await api('/health');
-    $('#info-servidor').textContent = `Atendido por la tarea ${h.tarea} · zona ${h.zona} · base de datos: ${h.db}`;
+    $('#info-servidor').textContent = `Atendido por la réplica ${h.tarea} · ${h.zona} · base de datos: ${h.db}`;
   } catch (e) {
     $('#info-servidor').textContent = 'Servidor: sin respuesta';
   }
