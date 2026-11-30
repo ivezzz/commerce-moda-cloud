@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Killa Moda · Tienda online</title>
+  <meta name="description" content="E-commerce de ropa Killa Moda desplegado en AWS (ECS Fargate, ALB, RDS).">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="#catalogo">Killa<span>Moda</span></a>
+      <nav class="menu">
+        <a href="#catalogo">Catálogo</a>
+        <a href="#pedidos">Pedidos</a>
+        <button id="btn-carrito" class="btn btn--claro" type="button">
+          Carrito <span id="contador" class="burbuja">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="heroe">
+    <div class="contenedor">
+      <h1>Moda peruana, hecha para durar</h1>
+      <p>Algodón pima, alpaca y lino. Elige tu talla y color.</p>
+    </div>
+  </section>
+
+  <main class="contenedor">
+    <section id="catalogo">
+      <div class="seccion__titulo">
+        <h2>Catálogo</h2>
+        <div id="filtros" class="filtros" aria-label="Filtrar por categoría"></div>
+      </div>
+      <p id="estado-catalogo" class="aviso">Cargando productos...</p>
+      <div id="grilla" class="grilla"></div>
+    </section>
+
+    <section id="pedidos">
+      <div class="seccion__titulo">
+        <h2>Últimos pedidos</h2>
+        <button id="btn-recargar" class="btn btn--claro" type="button">Actualizar</button>
+      </div>
+      <div class="tabla-envoltura">
+        <table class="tabla">
+          <thead>
+            <tr><th>N.°</th><th>Cliente</th><th>Productos</th><th>Total</th><th>Estado</th><th>Fecha</th></tr>
+          </thead>
+          <tbody id="tabla-pedidos"><tr><td colspan="6">Cargando...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Panel lateral del carrito -->
+  <aside id="carrito" class="carrito" aria-hidden="true">
+    <div class="carrito__cabecera">
+      <h2>Tu carrito</h2>
+      <button id="btn-cerrar" class="btn btn--icono" type="button" aria-label="Cerrar">✕</button>
+    </div>
+    <ul id="lista-carrito" class="carrito__lista"></ul>
+    <p class="carrito__total">Total: <strong id="total">S/ 0.00</strong></p>
+    <form id="form-pedido" class="formulario">
+      <label>Nombre completo
+        <input name="cliente_nombre" required minlength="2" maxlength="100" autocomplete="name">
+      </label>
+      <label>Correo
+        <input name="cliente_email" type="email" required maxlength="150" autocomplete="email">
+      </label>
+      <button class="btn" type="submit">Confirmar pedido</button>
+      <p id="mensaje" class="mensaje" role="status"></p>
+    </form>
+  </aside>
+  <div id="velo" class="velo" hidden></div>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <p>Killa Moda · Proyecto Final Servicios Cloud (UTP) · AWS ECS Fargate + ALB + RDS</p>
+      <p id="info-servidor" class="pie__servidor">Servidor: consultando...</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

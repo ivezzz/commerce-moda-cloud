@@ -1,0 +1,44 @@
+# docker-compose.yml - Entorno LOCAL completo (base de datos + backend + frontend)
+# Uso:  docker compose up --build    ->  abrir http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tienda
+      POSTGRES_USER: tienda
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD. Copia .env.example como .env}
+    ports:
+      - "5432:5432"          # para probar el backend con "npm run dev" desde Windows
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tienda -d tienda"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      PORT: "3000"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: tienda
+      DB_USER: tienda
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_SSL: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"          # opcional: probar la API directo en http://localhost:3000/productos
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:

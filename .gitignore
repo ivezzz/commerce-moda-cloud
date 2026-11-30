@@ -1,0 +1,34 @@
+# ---------- Node ----------
+node_modules/
+npm-debug.log*
+
+# ---------- Secretos (NUNCA subir) ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+
+# ---------- Terraform ----------
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.tfstate.lock.info
+# OJO: .terraform.lock.hcl SÍ se sube (fija versiones de providers)
+
+# ---------- Windows / editores ----------
+Thumbs.db
+Desktop.ini
+.vscode/
+*.log
