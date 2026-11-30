@@ -8,7 +8,7 @@ variable "subscription_id" {
 variable "ubicacion" {
   description = "Región de Azure (Azure for Students solo permite algunas)"
   type        = string
-  default     = "brazilsouth"
+  default     = "canadacentral"
 }
 
 variable "proyecto" {
@@ -69,4 +69,42 @@ variable "db_sku" {
   description = "Tamaño del servidor PostgreSQL (B_Standard_B1ms = el más barato)"
   type        = string
   default     = "B_Standard_B1ms"
+}
+
+# ---------- Cuentas y pagos (v4) ----------
+variable "admin_email" {
+  description = "Correo de la cuenta de administrador (la contraseña la genera Terraform y va a Key Vault)"
+  type        = string
+  default     = "admin@killamoda.pe"
+}
+
+variable "mp_access_token" {
+  description = "Access Token de Mercado Pago (de prueba o producción). Vacío = pago con tarjeta desactivado"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "mp_modo" {
+  description = "prueba o produccion"
+  type        = string
+  default     = "prueba"
+}
+
+variable "tienda_yape_numero" {
+  description = "Número de Yape/Plin de la tienda (vacío = método oculto)"
+  type        = string
+  default     = ""
+}
+
+variable "tienda_yape_titular" {
+  description = "Titular del Yape/Plin"
+  type        = string
+  default     = ""
+}
+
+variable "tienda_cuenta_bancaria" {
+  description = "Texto con banco y número de cuenta para transferencias (vacío = método oculto)"
+  type        = string
+  default     = ""
 }

@@ -27,6 +27,13 @@ services:
       DB_USER: tienda
       DB_PASSWORD: ${DB_PASSWORD}
       DB_SSL: "false"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@killamoda.pe}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Falta ADMIN_PASSWORD. Agregala a tu archivo .env}
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
+      MP_MODO: ${MP_MODO:-prueba}
+      TIENDA_YAPE_NUMERO: ${TIENDA_YAPE_NUMERO:-}
+      TIENDA_YAPE_TITULAR: ${TIENDA_YAPE_TITULAR:-}
+      TIENDA_CUENTA_BANCARIA: ${TIENDA_CUENTA_BANCARIA:-}
     depends_on:
       db:
         condition: service_healthy

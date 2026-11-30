@@ -14,7 +14,7 @@ resource "azurerm_federated_identity_credential" "github_main" {
   parent_id           = azurerm_user_assigned_identity.github.id
   audience            = ["api://AzureADTokenExchange"]
   issuer              = "https://token.actions.githubusercontent.com"
-  subject             = "repo:ivezzz@283814057/commerce-moda-cloud@1477299757:ref:refs/heads/main"
+  subject             = "repo:ivezzz@283814057/commerce-moda-cloud@1477299757:ref:refs/heads/main" # formato nuevo de GitHub (incluye IDs)
 }
 
 # Mínimo privilegio: subir imágenes al ACR...

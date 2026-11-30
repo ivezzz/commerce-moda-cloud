@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administración · Killa Moda</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="admin">
+  <header class="barra barra--admin">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="admin.html">Killa<span>Moda</span> <small class="marca__sub">Administración</small></a>
+      <nav class="menu">
+        <a href="index.html">Ver tienda ↗</a>
+        <div id="menu-usuario"></div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Inicio de sesión del administrador -->
+  <main id="vista-login" class="contenedor login" hidden>
+    <form id="form-login" class="login__caja formulario">
+      <div class="login__candado" aria-hidden="true">🔒</div>
+      <h1>Acceso de administrador</h1>
+      <p class="aviso">Ingresa con tu cuenta de administrador.</p>
+      <label>Correo <input name="email" type="email" required autocomplete="username"></label>
+      <label>Contraseña <input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="btn btn--ancho" type="submit">Ingresar</button>
+      <p id="mensaje-login" class="mensaje" role="status"></p>
+    </form>
+  </main>
+
+  <!-- Panel -->
+  <main id="vista-panel" class="contenedor panel" hidden>
+    <aside class="panel__menu" aria-label="Secciones del panel">
+      <a href="#dashboard" data-seccion="dashboard">📊 Dashboard</a>
+      <a href="#pedidos" data-seccion="pedidos">📦 Pedidos <span id="badge-pendientes" class="burbuja" hidden></span></a>
+      <a href="#productos" data-seccion="productos">👕 Productos</a>
+      <a href="#clientes" data-seccion="clientes">👥 Clientes</a>
+      <a href="index.html">🛍 Ver tienda</a>
+      <button id="btn-salir" type="button">↩ Cerrar sesión</button>
+    </aside>
+
+    <div class="panel__contenido">
+      <!-- Dashboard -->
+      <section id="sec-dashboard" class="seccion-panel">
+        <div class="seccion__titulo">
+          <h1>Dashboard</h1>
+          <button class="btn btn--claro js-refrescar" type="button">↻ Actualizar</button>
+        </div>
+        <div id="kpis" class="kpis"></div>
+        <div id="alerta-stock"></div>
+        <div class="dashboard-grid">
+          <div class="tarjeta-form">
+            <h3>Ventas de los últimos 14 días</h3>
+            <div id="grafico-ventas" class="grafico"></div>
+          </div>
+          <div class="tarjeta-form">
+            <h3>Pedidos por estado</h3>
+            <div id="estados-dashboard" class="estados-lista"></div>
+          </div>
+          <div class="tarjeta-form">
+            <h3>Productos más vendidos</h3>
+            <div id="top-productos" class="top-lista"></div>
+          </div>
+          <div class="tarjeta-form">
+            <h3>Últimos pedidos</h3>
+            <div id="ultimos-pedidos" class="mini-lista"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pedidos -->
+      <section id="sec-pedidos" class="seccion-panel" hidden>
+        <div class="seccion__titulo">
+          <h1>Pedidos</h1>
+          <div class="botones">
+            <button id="btn-csv" class="btn btn--claro" type="button">⬇ Exportar CSV</button>
+            <button class="btn btn--claro js-refrescar" type="button">↻ Actualizar</button>
+          </div>
+        </div>
+        <div class="filtros-admin">
+          <select id="filtro-estado" aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>
+            <option value="PENDIENTE">Pendientes</option>
+            <option value="PAGADO">Pagados</option>
+            <option value="ENVIADO">Enviados</option>
+            <option value="ENTREGADO">Entregados</option>
+            <option value="CANCELADO">Cancelados</option>
+          </select>
+          <input id="filtro-texto" type="search" placeholder="Buscar por código, cliente, correo o N° de operación" aria-label="Buscar pedidos">
+        </div>
+        <div id="filtro-cliente" class="chip-filtro" hidden></div>
+        <div id="lista-admin-pedidos" class="pedidos"></div>
+      </section>
+
+      <!-- Productos -->
+      <section id="sec-productos" class="seccion-panel" hidden>
+        <div class="seccion__titulo">
+          <h1>Productos</h1>
+          <button id="btn-nuevo-producto" class="btn" type="button">+ Nuevo producto</button>
+        </div>
+        <div class="filtros-admin">
+          <input id="filtro-producto" type="search" placeholder="Buscar por nombre, SKU, categoría o color" aria-label="Buscar productos">
+        </div>
+        <div class="tabla-envoltura">
+          <table class="tabla tabla--productos">
+            <thead>
+              <tr><th>SKU</th><th>Producto</th><th>Variante</th><th>Precio</th><th>Stock</th><th>Vendidos</th><th>Estado</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="tabla-productos"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Clientes -->
+      <section id="sec-clientes" class="seccion-panel" hidden>
+        <div class="seccion__titulo">
+          <h1>Clientes</h1>
+          <button class="btn btn--claro js-refrescar" type="button">↻ Actualizar</button>
+        </div>
+        <div class="filtros-admin">
+          <input id="filtro-usuario" type="search" placeholder="Buscar por nombre, correo o celular" aria-label="Buscar clientes">
+        </div>
+        <div class="tabla-envoltura">
+          <table class="tabla tabla--usuarios">
+            <thead>
+              <tr><th>Cliente</th><th>Celular</th><th>Pedidos</th><th>Total comprado</th><th>Registro</th><th>Último acceso</th><th>Rol</th><th>Estado</th><th></th></tr>
+            </thead>
+            <tbody id="tabla-usuarios"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Crear / editar producto -->
+  <div id="modal-producto" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="producto-titulo">
+    <div class="modal__caja modal__caja--formulario modal__caja--ancha">
+      <button id="producto-cerrar" class="btn btn--icono modal__cerrar" type="button" aria-label="Cerrar">✕</button>
+      <h2 id="producto-titulo">Nuevo producto</h2>
+      <form id="form-producto" class="formulario formulario--rejilla">
+        <label>SKU <input name="sku" required minlength="3" maxlength="40" placeholder="POL-PIMA-AZU-M"></label>
+        <label>Nombre <input name="nombre" required minlength="2" maxlength="120" placeholder="Polo básico algodón pima"></label>
+        <label>Categoría <input name="categoria" required minlength="2" maxlength="40" list="categorias" placeholder="Polos"></label>
+        <label>Talla <input name="talla" required maxlength="5" placeholder="M"></label>
+        <label>Color <input name="color" required minlength="2" maxlength="30" placeholder="Azul"></label>
+        <label>Color (muestra) <input name="color_hex" type="color" value="#3B5B92"></label>
+        <label>Precio (S/) <input name="precio" type="number" required min="0.1" step="0.01" placeholder="49.90"></label>
+        <label>Stock <input name="stock" type="number" required min="0" step="1" value="10"></label>
+        <label class="ancho-completo">Descripción <input name="descripcion" maxlength="500"></label>
+        <label class="check ancho-completo"><input name="activo" type="checkbox" checked> Visible en la tienda</label>
+        <button class="btn" type="submit">Guardar</button>
+        <p class="mensaje" role="status"></p>
+      </form>
+      <datalist id="categorias"></datalist>
+    </div>
+  </div>
+
+  <div id="aviso-flotante" class="toast" role="status" hidden></div>
+
+  <script src="comun.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -62,3 +62,62 @@ INSERT INTO productos (sku, nombre, descripcion, categoria, talla, color, color_
   ('POL-CAP-OLI-XL',  'Polera con capucha',       'Polera de franela con capucha y bolsillo canguro.', 'Poleras', 'XL', 'Verde olivo', '#6B7B3A', 99.90, 6),
   ('POL-CAP-VIN-L',   'Polera con capucha',       'Polera de franela con capucha y bolsillo canguro.', 'Poleras', 'L',  'Vino',        '#6D1A36', 99.90, 8)
 ON CONFLICT (sku) DO NOTHING;
+
+-- =========================================================
+-- Versión 2: pagos, seguimiento de pedidos y administración
+-- (ALTER ... IF NOT EXISTS: se puede ejecutar muchas veces)
+-- =========================================================
+ALTER TABLE productos ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT true;
+
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS codigo         VARCHAR(12);
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS token_cliente  VARCHAR(64);
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS telefono       VARCHAR(20);
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS direccion      VARCHAR(200);
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS metodo_pago    VARCHAR(20) NOT NULL DEFAULT 'CONTRA_ENTREGA';
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now();
+
+-- Pedidos antiguos (antes de la v2): se les asigna código y token
+UPDATE pedidos SET codigo = 'KM-' || lpad(id::text, 6, '0') WHERE codigo IS NULL;
+UPDATE pedidos SET token_cliente = md5(random()::text || clock_timestamp()::text || id::text) WHERE token_cliente IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pedidos_codigo ON pedidos(codigo);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pedidos_token  ON pedidos(token_cliente);
+CREATE INDEX IF NOT EXISTS idx_pedidos_estado ON pedidos(estado);
+
+-- Historial de estados (línea de tiempo del pedido)
+CREATE TABLE IF NOT EXISTS pedido_historial (
+  id        SERIAL PRIMARY KEY,
+  pedido_id INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+  estado    VARCHAR(20) NOT NULL,
+  nota      VARCHAR(200),
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_historial_pedido ON pedido_historial(pedido_id);
+
+INSERT INTO pedido_historial (pedido_id, estado, nota, creado_en)
+SELECT p.id, p.estado, 'Pedido registrado', p.creado_en
+  FROM pedidos p
+ WHERE NOT EXISTS (SELECT 1 FROM pedido_historial h WHERE h.pedido_id = p.id);
+
+-- =========================================================
+-- Versión 4: cuentas de usuario con roles (CLIENTE / ADMIN) y pagos reales
+-- =========================================================
+CREATE TABLE IF NOT EXISTS usuarios (
+  id            SERIAL PRIMARY KEY,
+  nombre        VARCHAR(100) NOT NULL,
+  email         VARCHAR(150) NOT NULL UNIQUE,
+  telefono      VARCHAR(20),
+  direccion     VARCHAR(200),
+  password_hash VARCHAR(255) NOT NULL,            -- nunca la contraseña: solo su hash (scrypt + sal)
+  rol           VARCHAR(10)  NOT NULL DEFAULT 'CLIENTE' CHECK (rol IN ('CLIENTE', 'ADMIN')),
+  activo        BOOLEAN      NOT NULL DEFAULT true,
+  creado_en     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  ultimo_acceso TIMESTAMPTZ
+);
+
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS usuario_id        INTEGER REFERENCES usuarios(id) ON DELETE SET NULL;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS referencia_pago   VARCHAR(100);  -- N° de operación Yape / transferencia / Mercado Pago
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_preferencia_id VARCHAR(100);
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS mp_pago_id        VARCHAR(50);
+CREATE INDEX IF NOT EXISTS idx_pedidos_usuario ON pedidos(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_pedidos_creado  ON pedidos(creado_en);

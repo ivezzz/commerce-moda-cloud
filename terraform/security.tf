@@ -68,6 +68,44 @@ resource "azurerm_key_vault_secret" "db_password" {
   depends_on   = [azurerm_key_vault_access_policy.terraform]
 }
 
+# Contraseña de la cuenta de administrador (la crea el backend al arrancar)
+resource "random_password" "admin" {
+  length  = 16
+  special = false # fácil de escribir, pero larga y aleatoria
+}
+
+resource "random_password" "session" {
+  length  = 64
+  special = false
+}
+
+resource "azurerm_key_vault_secret" "admin_password" {
+  name         = "admin-password"
+  value        = random_password.admin.result
+  key_vault_id = azurerm_key_vault.kv.id
+  content_type = "password"
+  depends_on   = [azurerm_key_vault_access_policy.terraform]
+}
+
+# Clave con la que el backend firma las sesiones de todos los usuarios
+resource "azurerm_key_vault_secret" "session_secret" {
+  name         = "session-secret"
+  value        = random_password.session.result
+  key_vault_id = azurerm_key_vault.kv.id
+  content_type = "hmac-key"
+  depends_on   = [azurerm_key_vault_access_policy.terraform]
+}
+
+# Token de Mercado Pago (solo si se configuró)
+resource "azurerm_key_vault_secret" "mp_access_token" {
+  count        = local.mp_activo ? 1 : 0
+  name         = "mp-access-token"
+  value        = var.mp_access_token
+  key_vault_id = azurerm_key_vault.kv.id
+  content_type = "api-token"
+  depends_on   = [azurerm_key_vault_access_policy.terraform]
+}
+
 # Azure tarda en aplicar permisos nuevos; esperamos antes de crear las apps
 resource "time_sleep" "esperar_permisos" {
   create_duration = "60s"

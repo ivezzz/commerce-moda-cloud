@@ -1,13 +1,23 @@
 // backend/server.js - API REST de Killa Moda (Node.js + Express)
-// Endpoints: GET /health, GET /productos, POST /pedidos, GET /pedidos
-// Se publican en "/" y en "/api" (Nginx reenvía /api/* al backend).
+// rutas/auth.js    registro e inicio de sesión (roles CLIENTE / ADMIN)
+// rutas/tienda.js  catálogo, métodos de pago, crear pedido, webhook de Mercado Pago
+// rutas/cuenta.js  panel del cliente: perfil, contraseña, mis pedidos, pagos
+// rutas/admin.js   panel del administrador: dashboard, pedidos, productos, usuarios
+// Todo se publica en "/" y en "/api" (Nginx reenvía /api/* al backend).
 const os = require('os');
 const express = require('express');
 const { pool, initDb } = require('./db');
+const { HttpError } = require('./lib/errores');
+const { asegurarAdmin } = require('./lib/auth');
+const rutasAuth = require('./rutas/auth');
+const rutasTienda = require('./rutas/tienda');
+const rutasCuenta = require('./rutas/cuenta');
+const rutasAdmin = require('./rutas/admin');
 
 const PORT = Number(process.env.PORT || 3000);
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', true); // detrás de Nginx / Azure: la IP real viene en X-Forwarded-For
 app.use(express.json({ limit: '100kb' }));
 
 // ---------- Info de la réplica (para demostrar alta disponibilidad y balanceo) ----------
@@ -17,7 +27,7 @@ const instancia = {
   zona: process.env.ZONA || 'local',
 };
 
-// ---------- Log simple en JSON (CloudWatch lo recoge de la salida estándar) ----------
+// ---------- Log simple en JSON (Log Analytics lo recoge de la salida estándar) ----------
 app.use((req, res, next) => {
   const inicio = Date.now();
   res.on('finish', () => {
@@ -26,40 +36,6 @@ app.use((req, res, next) => {
   });
   next();
 });
-
-// ---------- Utilidades ----------
-class HttpError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
-}
-const aCentimos = (v) => Math.round(Number(v) * 100);
-const aSoles = (c) => (c / 100).toFixed(2);
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-function ocultarEmail(email) {
-  const [usuario, dominio] = String(email).split('@');
-  if (!dominio) return '***';
-  return `${usuario.slice(0, 2)}***@${dominio}`;
-}
-
-function validarPedido(body) {
-  const nombre = typeof body?.cliente_nombre === 'string' ? body.cliente_nombre.trim() : '';
-  const email = typeof body?.cliente_email === 'string' ? body.cliente_email.trim().toLowerCase() : '';
-  if (nombre.length < 2 || nombre.length > 100) throw new HttpError(400, 'El nombre debe tener entre 2 y 100 caracteres.');
-  if (!EMAIL_RE.test(email) || email.length > 150) throw new HttpError(400, 'El correo no es válido.');
-  if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 20) {
-    throw new HttpError(400, 'El pedido debe tener entre 1 y 20 productos.');
-  }
-  // Junta cantidades si el mismo producto viene repetido
-  const cantidades = new Map();
-  for (const item of body.items) {
-    const id = Number(item?.producto_id);
-    const cant = Number(item?.cantidad);
-    if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'producto_id inválido.');
-    if (!Number.isInteger(cant) || cant < 1 || cant > 10) throw new HttpError(400, 'La cantidad debe ser de 1 a 10.');
-    cantidades.set(id, (cantidades.get(id) || 0) + cant);
-  }
-  return { nombre, email, cantidades };
-}
 
 // ---------- Rutas ----------
 const router = express.Router();
@@ -73,98 +49,10 @@ router.get('/health', async (req, res) => {
   }
 });
 
-router.get('/productos', async (req, res, next) => {
-  try {
-    const params = [];
-    let filtro = '';
-    if (typeof req.query.categoria === 'string' && req.query.categoria.trim()) {
-      params.push(req.query.categoria.trim());
-      filtro = 'WHERE categoria = $1';
-    }
-    const { rows } = await pool.query(
-      `SELECT id, sku, nombre, descripcion, categoria, talla, color, color_hex, precio, stock
-         FROM productos ${filtro}
-        ORDER BY categoria, nombre, color,
-                 array_position(ARRAY['XS','S','M','L','XL','XXL']::varchar[], talla) NULLS LAST, talla`,
-      params
-    );
-    res.json(rows.map((p) => ({ ...p, precio: Number(p.precio) })));
-  } catch (err) { next(err); }
-});
-
-router.post('/pedidos', async (req, res, next) => {
-  let client;
-  try {
-    const { nombre, email, cantidades } = validarPedido(req.body);
-    const ids = [...cantidades.keys()];
-    client = await pool.connect();
-    await client.query('BEGIN');
-
-    // Bloquea las filas para que dos compras simultáneas no vendan el mismo stock
-    const { rows: productos } = await client.query(
-      'SELECT id, nombre, talla, color, precio, stock FROM productos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
-      [ids]
-    );
-    if (productos.length !== ids.length) throw new HttpError(400, 'Algún producto no existe.');
-
-    let totalCent = 0;
-    const lineas = productos.map((p) => {
-      const cantidad = cantidades.get(p.id);
-      if (p.stock < cantidad) {
-        throw new HttpError(409, `Stock insuficiente para ${p.nombre} (${p.color}, ${p.talla}). Disponible: ${p.stock}.`);
-      }
-      const precioCent = aCentimos(p.precio);
-      totalCent += precioCent * cantidad;
-      return { ...p, cantidad, precioCent };
-    });
-
-    const { rows: [pedido] } = await client.query(
-      'INSERT INTO pedidos (cliente_nombre, cliente_email, total) VALUES ($1, $2, $3) RETURNING id, estado, creado_en',
-      [nombre, email, aSoles(totalCent)]
-    );
-    for (const l of lineas) {
-      await client.query(
-        'INSERT INTO detalle_pedido (pedido_id, producto_id, cantidad, precio_unitario, subtotal) VALUES ($1, $2, $3, $4, $5)',
-        [pedido.id, l.id, l.cantidad, aSoles(l.precioCent), aSoles(l.precioCent * l.cantidad)]
-      );
-      await client.query('UPDATE productos SET stock = stock - $1 WHERE id = $2', [l.cantidad, l.id]);
-    }
-    await client.query('COMMIT');
-
-    res.status(201).json({
-      id: pedido.id,
-      estado: pedido.estado,
-      creado_en: pedido.creado_en,
-      total: Number(aSoles(totalCent)),
-      items: lineas.map((l) => ({ producto_id: l.id, nombre: l.nombre, talla: l.talla, color: l.color, cantidad: l.cantidad })),
-    });
-  } catch (err) {
-    if (client) await client.query('ROLLBACK').catch(() => {});
-    next(err);
-  } finally {
-    if (client) client.release();
-  }
-});
-
-router.get('/pedidos', async (req, res, next) => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT p.id, p.cliente_nombre, p.cliente_email, p.total, p.estado, p.creado_en,
-              COALESCE(json_agg(json_build_object(
-                  'producto', pr.nombre, 'talla', pr.talla, 'color', pr.color,
-                  'cantidad', d.cantidad, 'precio_unitario', d.precio_unitario, 'subtotal', d.subtotal
-              ) ORDER BY d.id) FILTER (WHERE d.id IS NOT NULL), '[]') AS items
-         FROM pedidos p
-         LEFT JOIN detalle_pedido d ON d.pedido_id = p.id
-         LEFT JOIN productos pr     ON pr.id = d.producto_id
-        GROUP BY p.id
-        ORDER BY p.id DESC
-        LIMIT 50`
-    );
-    // Por privacidad, el correo se devuelve parcialmente oculto
-    res.json(rows.map((p) => ({ ...p, total: Number(p.total), cliente_email: ocultarEmail(p.cliente_email) })));
-  } catch (err) { next(err); }
-});
+router.use(rutasAuth);
+router.use(rutasTienda);
+router.use(rutasCuenta);
+router.use(rutasAdmin);
 
 app.use('/api', router);
 app.use('/', router);
@@ -174,7 +62,7 @@ app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido.' });
-  const status = err.status || 500;
+  const status = err instanceof HttpError ? err.status : 500;
   if (status >= 500) console.error('[error]', err);
   res.status(status).json({ error: status >= 500 ? 'Error interno del servidor.' : err.message });
 });
@@ -182,6 +70,7 @@ app.use((err, req, res, next) => {
 // ---------- Arranque y apagado ordenado ----------
 async function main() {
   await initDb();
+  await asegurarAdmin();
   const server = app.listen(PORT, () => console.log(`[api] Escuchando en puerto ${PORT} (zona: ${instancia.zona})`));
 
   // Azure/Docker envían SIGTERM antes de detener una réplica: terminamos lo pendiente y cerramos.
@@ -201,4 +90,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, validarPedido, ocultarEmail };
+module.exports = { app };

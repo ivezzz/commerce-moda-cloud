@@ -23,6 +23,13 @@ resource "azurerm_container_app_environment" "env" {
 }
 
 locals {
+  # Solo se revela SI hay token configurado (no su valor): Terraform no permite usar datos sensibles en "count"
+  mp_activo = nonsensitive(var.mp_access_token != "")
+  env_pagos = {
+    TIENDA_YAPE_NUMERO     = var.tienda_yape_numero
+    TIENDA_YAPE_TITULAR    = var.tienda_yape_titular
+    TIENDA_CUENTA_BANCARIA = var.tienda_cuenta_bancaria
+  }
   imagen_backend  = "${azurerm_container_registry.acr.login_server}/backend:${var.image_tag}"
   imagen_frontend = "${azurerm_container_registry.acr.login_server}/frontend:${var.image_tag}"
 }
@@ -52,6 +59,24 @@ resource "azurerm_container_app" "backend" {
     name                = "db-password"
     key_vault_secret_id = azurerm_key_vault_secret.db_password.versionless_id
     identity            = azurerm_user_assigned_identity.apps.id
+  }
+  secret {
+    name                = "admin-password"
+    key_vault_secret_id = azurerm_key_vault_secret.admin_password.versionless_id
+    identity            = azurerm_user_assigned_identity.apps.id
+  }
+  secret {
+    name                = "session-secret"
+    key_vault_secret_id = azurerm_key_vault_secret.session_secret.versionless_id
+    identity            = azurerm_user_assigned_identity.apps.id
+  }
+  dynamic "secret" {
+    for_each = local.mp_activo ? [1] : []
+    content {
+      name                = "mp-access-token"
+      key_vault_secret_id = azurerm_key_vault_secret.mp_access_token[0].versionless_id
+      identity            = azurerm_user_assigned_identity.apps.id
+    }
   }
 
   ingress {
@@ -106,6 +131,37 @@ resource "azurerm_container_app" "backend" {
       env {
         name        = "DB_PASSWORD"
         secret_name = "db-password"
+      }
+      env {
+        name        = "ADMIN_PASSWORD"
+        secret_name = "admin-password"
+      }
+      env {
+        name        = "SESSION_SECRET"
+        secret_name = "session-secret"
+      }
+      env {
+        name  = "ADMIN_EMAIL"
+        value = var.admin_email
+      }
+      env {
+        name  = "MP_MODO"
+        value = var.mp_modo
+      }
+      # Datos de Yape / transferencia: solo se envían si se configuraron
+      dynamic "env" {
+        for_each = { for nombre, valor in local.env_pagos : nombre => valor if valor != "" }
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+      dynamic "env" {
+        for_each = local.mp_activo ? [1] : []
+        content {
+          name        = "MP_ACCESS_TOKEN"
+          secret_name = "mp-access-token"
+        }
       }
 
       # Health checks: si falla, Azure reinicia o saca la réplica del balanceo

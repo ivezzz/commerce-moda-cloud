@@ -1,7 +1,19 @@
 # Copia este archivo como terraform.tfvars (NO se sube a GitHub) y completa tus datos.
 subscription_id = "PEGA-AQUI-EL-ID-DE-TU-SUSCRIPCION"
-ubicacion       = "brazilsouth"
+ubicacion       = "canadacentral"
 github_repo     = "ivezzz/commerce-moda-cloud"
 
 # Día 3: false (solo infraestructura base). Día 4: true (apps con link público).
 desplegar_apps = false
+
+# ---------- Cuentas y pagos ----------
+admin_email = "admin@killamoda.pe"
+
+# Mercado Pago: pega aquí tu Access Token de PRUEBA (Tus integraciones > tu app > Credenciales de prueba)
+# mp_access_token = "APP_USR-..."
+# mp_modo         = "prueba"
+
+# Yape / transferencia (opcional: si se dejan vacíos, esos métodos no aparecen)
+# tienda_yape_numero     = "999 999 999"
+# tienda_yape_titular    = "Killa Moda"
+# tienda_cuenta_bancaria = "BCP Soles 000-0000000-0-00 (Killa Moda)"

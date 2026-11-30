@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi cuenta · Killa Moda</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="contenedor barra__fila">
+      <a class="marca" href="index.html">Killa<span>Moda</span></a>
+      <nav class="menu">
+        <a href="index.html#catalogo">Seguir comprando</a>
+        <div id="menu-usuario"></div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="contenedor panel">
+    <aside class="panel__menu" aria-label="Secciones de mi cuenta">
+      <div class="panel__perfil">
+        <span id="avatar" class="avatar avatar--grande"></span>
+        <div><strong id="nombre-usuario"></strong><small id="email-usuario"></small></div>
+      </div>
+      <a href="#resumen" data-seccion="resumen">🏠 Resumen</a>
+      <a href="#pedidos" data-seccion="pedidos">📦 Mis pedidos</a>
+      <a href="#perfil" data-seccion="perfil">👤 Mis datos</a>
+      <a href="#seguridad" data-seccion="seguridad">🔒 Seguridad</a>
+      <a id="enlace-admin" href="admin.html" hidden>⚙️ Panel de administración</a>
+      <button id="btn-salir" type="button">↩ Cerrar sesión</button>
+    </aside>
+
+    <div class="panel__contenido">
+      <div id="aviso-pago" class="aviso-pago" hidden></div>
+
+      <!-- Resumen -->
+      <section id="sec-resumen" class="seccion-panel">
+        <h1 id="saludo">Hola</h1>
+        <p class="aviso">Este es el resumen de tu actividad en Killa Moda.</p>
+        <div id="kpis-cliente" class="kpis"></div>
+        <h2>Tu último pedido</h2>
+        <div id="ultimo-pedido"></div>
+      </section>
+
+      <!-- Pedidos -->
+      <section id="sec-pedidos" class="seccion-panel" hidden>
+        <div class="seccion__titulo">
+          <h1>Mis pedidos</h1>
+          <button id="btn-recargar" class="btn btn--claro" type="button">↻ Actualizar</button>
+        </div>
+        <div id="filtro-pedidos" class="filtros"></div>
+        <div id="lista-pedidos" class="pedidos"></div>
+      </section>
+
+      <!-- Perfil -->
+      <section id="sec-perfil" class="seccion-panel" hidden>
+        <h1>Mis datos</h1>
+        <p class="aviso">Usamos estos datos para autocompletar tus compras.</p>
+        <form id="form-perfil" class="formulario tarjeta-form">
+          <label>Nombre completo <input name="nombre" required minlength="2" maxlength="100" autocomplete="name"></label>
+          <label>Correo <input name="email" type="email" disabled></label>
+          <label>Celular <input name="telefono" type="tel" maxlength="20" autocomplete="tel"></label>
+          <label>Dirección de entrega <input name="direccion" maxlength="200" autocomplete="street-address"></label>
+          <button class="btn" type="submit">Guardar cambios</button>
+          <p class="mensaje" role="status"></p>
+        </form>
+      </section>
+
+      <!-- Seguridad -->
+      <section id="sec-seguridad" class="seccion-panel" hidden>
+        <h1>Seguridad</h1>
+        <p id="nota-admin" class="aviso" hidden>Eres administrador: tu contraseña se gestiona en Azure Key Vault y se cambia desde la infraestructura (Terraform).</p>
+        <form id="form-password" class="formulario tarjeta-form">
+          <label>Contraseña actual <input name="actual" type="password" required autocomplete="current-password"></label>
+          <label>Nueva contraseña <input name="nueva" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+          <small class="aviso">Mínimo 8 caracteres, con letras y números.</small>
+          <label>Repite la nueva contraseña <input name="nueva2" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+          <button class="btn" type="submit">Cambiar contraseña</button>
+          <p class="mensaje" role="status"></p>
+        </form>
+        <div class="tarjeta-form info-seguridad">
+          <h3>¿Cómo protegemos tu cuenta?</h3>
+          <ul>
+            <li>Tu contraseña se guarda cifrada con <strong>scrypt</strong>: nadie puede verla, ni siquiera la tienda.</li>
+            <li>Toda la comunicación viaja cifrada con <strong>HTTPS</strong>.</li>
+            <li>Bloqueamos el acceso tras varios intentos fallidos.</li>
+            <li>Los pagos con tarjeta se procesan en <strong>Mercado Pago</strong>: nunca vemos tu tarjeta.</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="aviso-flotante" class="toast" role="status" hidden></div>
+
+  <script src="comun.js"></script>
+  <script src="cuenta.js"></script>
+</body>
+</html>

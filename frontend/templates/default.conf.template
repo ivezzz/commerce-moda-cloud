@@ -28,6 +28,7 @@ server {
         set $backend_upstream ${BACKEND_URL};
         proxy_pass $backend_upstream;
         proxy_set_header Host $proxy_host;   # Azure enruta por nombre del backend
+        proxy_set_header X-Forwarded-Host $host;   # dirección pública (para volver desde Mercado Pago)
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_connect_timeout 5s;

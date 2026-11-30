@@ -31,6 +31,22 @@ output "postgres_servidor" {
   value       = azurerm_postgresql_flexible_server.db.fqdn
 }
 
+output "url_admin" {
+  description = "Panel de administración"
+  value       = try("https://${azurerm_container_app.frontend[0].ingress[0].fqdn}/admin.html", "Aun no desplegada")
+}
+
+output "admin_email" {
+  description = "Correo de la cuenta de administrador"
+  value       = var.admin_email
+}
+
+output "admin_password" {
+  description = "Contraseña del panel admin. Verla con: terraform output -raw admin_password"
+  value       = random_password.admin.result
+  sensitive   = true
+}
+
 output "key_vault" {
   value = azurerm_key_vault.kv.name
 }

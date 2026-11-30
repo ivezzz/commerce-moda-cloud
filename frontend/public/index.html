@@ -10,12 +10,12 @@
 <body>
   <header class="barra">
     <div class="contenedor barra__fila">
-      <a class="marca" href="#catalogo">Killa<span>Moda</span></a>
+      <a class="marca" href="index.html">Killa<span>Moda</span></a>
       <nav class="menu">
         <a href="#catalogo">Catálogo</a>
-        <a href="#pedidos">Pedidos</a>
+        <div id="menu-usuario"></div>
         <button id="btn-carrito" class="btn btn--claro" type="button">
-          Carrito <span id="contador" class="burbuja">0</span>
+          🛍 <span id="contador" class="burbuja">0</span>
         </button>
       </nav>
     </div>
@@ -23,7 +23,7 @@
 
   <section class="heroe">
     <div class="contenedor">
-      <h1>Moda peruana, hecha para durar ✨ v2</h1>
+      <h1>Moda peruana, hecha para durar ✨</h1>
       <p>Algodón pima, alpaca y lino. Elige tu talla y color.</p>
     </div>
   </section>
@@ -38,23 +38,14 @@
       <div id="grilla" class="grilla"></div>
     </section>
 
-    <section id="pedidos">
-      <div class="seccion__titulo">
-        <h2>Últimos pedidos</h2>
-        <button id="btn-recargar" class="btn btn--claro" type="button">Actualizar</button>
-      </div>
-      <div class="tabla-envoltura">
-        <table class="tabla">
-          <thead>
-            <tr><th>N.°</th><th>Cliente</th><th>Productos</th><th>Total</th><th>Estado</th><th>Fecha</th></tr>
-          </thead>
-          <tbody id="tabla-pedidos"><tr><td colspan="6">Cargando...</td></tr></tbody>
-        </table>
-      </div>
+    <section class="beneficios">
+      <div><strong>🚚 Envíos a todo el Perú</strong><span>Sigue tu pedido en "Mis pedidos".</span></div>
+      <div><strong>🔒 Pago seguro</strong><span>Tarjetas procesadas por Mercado Pago.</span></div>
+      <div><strong>↩ Cancela sin problema</strong><span>Mientras tu pedido no haya salido.</span></div>
     </section>
   </main>
 
-  <!-- Panel lateral del carrito -->
+  <!-- Panel lateral: carrito + checkout -->
   <aside id="carrito" class="carrito" aria-hidden="true">
     <div class="carrito__cabecera">
       <h2>Tu carrito</h2>
@@ -62,26 +53,93 @@
     </div>
     <ul id="lista-carrito" class="carrito__lista"></ul>
     <p class="carrito__total">Total: <strong id="total">S/ 0.00</strong></p>
-    <form id="form-pedido" class="formulario">
+
+    <!-- Sin sesión -->
+    <div id="checkout-invitado" class="checkout-invitado" hidden>
+      <p>Para finalizar tu compra <strong>inicia sesión o crea tu cuenta</strong>. Así podrás seguir tu pedido desde cualquier dispositivo.</p>
+      <button id="btn-checkout-ingresar" class="btn btn--ancho" type="button">Ingresar o crear cuenta</button>
+    </div>
+
+    <!-- Con sesión -->
+    <form id="form-pedido" class="formulario" hidden>
+      <h3 class="formulario__titulo">1. Datos de entrega</h3>
+      <p id="checkout-email" class="aviso"></p>
       <label>Nombre completo
         <input name="cliente_nombre" required minlength="2" maxlength="100" autocomplete="name">
       </label>
-      <label>Correo
-        <input name="cliente_email" type="email" required maxlength="150" autocomplete="email">
+      <label>Celular
+        <input name="telefono" type="tel" required minlength="6" maxlength="20" placeholder="987 654 321" autocomplete="tel">
       </label>
-      <button class="btn" type="submit">Confirmar pedido</button>
+      <label>Dirección de entrega
+        <input name="direccion" required minlength="5" maxlength="200" placeholder="Av. Ejemplo 123, Distrito, Lima" autocomplete="street-address">
+      </label>
+      <label class="check"><input type="checkbox" name="guardar_datos" checked> Guardar estos datos en mi cuenta</label>
+
+      <h3 class="formulario__titulo">2. Método de pago</h3>
+      <div id="metodos-pago" class="pagos" role="radiogroup"></div>
+
+      <button class="btn btn--ancho" type="submit">Confirmar pedido</button>
       <p id="mensaje" class="mensaje" role="status"></p>
     </form>
   </aside>
   <div id="velo" class="velo" hidden></div>
 
+  <!-- Ingresar / Crear cuenta -->
+  <div id="modal-acceso" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="acceso-titulo">
+    <div class="modal__caja modal__caja--formulario">
+      <button id="acceso-cerrar" class="btn btn--icono modal__cerrar" type="button" aria-label="Cerrar">✕</button>
+      <h2 id="acceso-titulo">Bienvenido a Killa Moda</h2>
+      <div class="pestanas" role="tablist">
+        <button class="pestana activo" type="button" data-acceso="ingresar">Ingresar</button>
+        <button class="pestana" type="button" data-acceso="registro">Crear cuenta</button>
+      </div>
+
+      <form id="form-ingresar" class="formulario">
+        <label>Correo <input name="email" type="email" required maxlength="150" autocomplete="email"></label>
+        <label>Contraseña <input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="btn btn--ancho" type="submit">Ingresar</button>
+        <p class="mensaje" role="status"></p>
+      </form>
+
+      <form id="form-registro" class="formulario" hidden>
+        <label>Nombre completo <input name="nombre" required minlength="2" maxlength="100" autocomplete="name"></label>
+        <label>Correo <input name="email" type="email" required maxlength="150" autocomplete="email"></label>
+        <label>Celular (opcional) <input name="telefono" type="tel" maxlength="20" autocomplete="tel"></label>
+        <label>Contraseña <input name="password" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+        <small class="aviso">Mínimo 8 caracteres, con letras y números.</small>
+        <label>Repite la contraseña <input name="password2" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></label>
+        <button class="btn btn--ancho" type="submit">Crear mi cuenta</button>
+        <p class="mensaje" role="status"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmación de compra -->
+  <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+    <div class="modal__caja">
+      <div class="modal__check" aria-hidden="true">✓</div>
+      <h2 id="modal-titulo">¡Gracias por tu compra!</h2>
+      <p>Tu código de pedido es</p>
+      <p id="modal-codigo" class="modal__codigo"></p>
+      <p id="modal-detalle" class="aviso"></p>
+      <p id="modal-instrucciones" class="modal__instrucciones"></p>
+      <div class="modal__acciones">
+        <a class="btn" href="cuenta.html#pedidos">Ver mis pedidos</a>
+        <button id="modal-cerrar" class="btn btn--claro" type="button">Seguir comprando</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="pie">
-    <div class="contenedor">
-      <p>Killa Moda · Proyecto Final Servicios Cloud (UTP) · Azure Container Apps + PostgreSQL</p>
-      <p id="info-servidor" class="pie__servidor">Servidor: consultando...</p>
+    <div class="contenedor pie__fila">
+      <div>
+        <p>Killa Moda · Proyecto Final Servicios Cloud (UTP) · Azure Container Apps + PostgreSQL</p>
+        <p id="info-servidor" class="pie__servidor">Servidor: consultando...</p>
+      </div>
     </div>
   </footer>
 
+  <script src="comun.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
